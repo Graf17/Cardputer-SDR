@@ -88,8 +88,9 @@ menu "ESP-SDR board"
     endchoice
 
     config ESP_SDR_CARDPUTER_ADV
-        bool
+        bool "Use Cardputer ADV keyboard and audio hardware"
         depends on ESP_SDR_CARDPUTER
+        default n
         help
             Select the Cardputer ADV TCA8418 keyboard and ES8311 codec drivers.
 
