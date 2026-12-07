@@ -1,4 +1,4 @@
-/* Cardputer ADV on-device receiver: spectrum + waterfall from burst captures.
+/* Cardputer on-device receiver: spectrum + waterfall from burst captures.
  *
  * Each frame takes one snapshot (sdr_view.c: Welch-averaged Hann FFTs of a
  * burst capture) and draws it. The UI only runs in the
@@ -213,7 +213,7 @@ static void draw_waterfall(void) {
 }
 
 static const char *const help_lines[] = {
-    "ESP-SDR  Cardputer ADV",
+    "ESP-SDR  Cardputer",
     ", /  tune -/+ step   ; .  step",
     "f    type MHz   s  span 80/40/16",
     "1-9 0  Wi-Fi ch 1-9, 0=ch13",
@@ -403,11 +403,17 @@ static void key(int k) {
 
 /* ---------- entry points ---------- */
 void board_ui_init(void) {
-    /* LCD, backlight, I2C, keyboard IRQ, SD and audio pins stay out of the
-     * host-controllable GPIO set. */
+    /* Board-connected pins stay out of the host-controllable GPIO set. */
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
     esp_gpio_reserve(BIT64(8) | BIT64(9) | BIT64(11) | BIT64(12) | BIT64(14) | BIT64(33) | BIT64(34) |
                      BIT64(35) | BIT64(36) | BIT64(37) | BIT64(38) | BIT64(39) | BIT64(40) | BIT64(41) |
                      BIT64(42) | BIT64(43) | BIT64(44) | BIT64(46));
+#else
+    esp_gpio_reserve(BIT64(3) | BIT64(4) | BIT64(5) | BIT64(6) | BIT64(7) | BIT64(8) | BIT64(9) |
+                     BIT64(11) | BIT64(12) | BIT64(13) | BIT64(14) | BIT64(15) | BIT64(33) | BIT64(34) |
+                     BIT64(35) | BIT64(36) | BIT64(37) | BIT64(38) | BIT64(39) | BIT64(40) | BIT64(41) |
+                     BIT64(42) | BIT64(43) | BIT64(44) | BIT64(46));
+#endif
     spec = malloc(CP_LCD_W * sizeof(float)); peak = malloc(CP_LCD_W * sizeof(float));
     /* Heap is scarce beside the 192 KiB RF ring, so the waterfall history
      * borrows ring bank 0. Only host-driven RING/SPEC/IQS runs write the

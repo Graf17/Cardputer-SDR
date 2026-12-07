@@ -16,8 +16,8 @@ void cp_lcd_blit(int x, int y, int w, int h, const uint16_t *pixels);
 uint16_t *cp_lcd_strip(void); /* DMA scratch of CP_LCD_W * CP_STRIP_H pixels */
 #define CP_STRIP_H 16
 
-/* Speaker: ES8311 codec + I2S, 31.25 kHz mono (both channels). The DMA ring
- * loops on its own, so cp_audio_put works with interrupts masked (core 1). */
+/* Speaker: direct I2S on the original, ES8311 codec on ADV, 31.25 kHz mono.
+ * The DMA ring loops on its own, so cp_audio_put works with interrupts masked. */
 #define CP_AUDIO_RATE 31250
 bool cp_audio_init(void);
 bool cp_audio_start(void);

@@ -70,13 +70,12 @@ menu "ESP-SDR board"
             bool "None (host tools only)"
 
         config ESP_SDR_CARDPUTER
-            bool "M5Stack Cardputer ADV display, keyboard and speaker UI"
+            bool "M5Stack Cardputer display, keyboard and speaker UI"
             depends on IDF_TARGET_ESP32S3
             help
-                Spectrum and waterfall on the Cardputer ADV ST7789 display,
-                controlled from its TCA8418 keyboard, plus listen mode on the
-                ES8311 speaker. Reserves the board's display, keyboard, SD and
-                audio pins.
+                Spectrum and waterfall on the original Cardputer or Cardputer
+                ADV display, with model-specific keyboard and speaker drivers.
+                Reserves the board's display, keyboard, SD and audio pins.
 
         config ESP_SDR_TDONGLE
             bool "LilyGO T-Dongle S3 display, button and LED UI"
@@ -87,6 +86,12 @@ menu "ESP-SDR board"
                 with the APA102 LED as an activity light. Reserves the board's
                 display, LED and SD pins.
     endchoice
+
+    config ESP_SDR_CARDPUTER_ADV
+        bool
+        depends on ESP_SDR_CARDPUTER
+        help
+            Select the Cardputer ADV TCA8418 keyboard and ES8311 codec drivers.
 
     config ESP_SDR_LOCAL_UI
         bool

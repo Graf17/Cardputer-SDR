@@ -64,7 +64,7 @@ endif()
 
 set(board_includes)
 if(IDF_TARGET STREQUAL "esp32s3")
-    # Board UI drivers (Cardputer ADV, T-Dongle S3). Requirements are resolved
+    # Board UI drivers (Cardputer, T-Dongle S3). Requirements are resolved
     # before Kconfig values exist, so list them for every S3 build; unused
     # code is dropped.
     list(APPEND dependencies esp_lcd esp_driver_spi esp_driver_i2c esp_driver_i2s)
@@ -95,7 +95,11 @@ idf_build_get_property(version_python PYTHON)
 set(version_header "${CMAKE_CURRENT_BINARY_DIR}/generated/build_version.h")
 set(version_profile "${IDF_TARGET}")
 if(CONFIG_ESP_SDR_CARDPUTER)
-    set(version_profile "cardputer-adv")
+    if(CONFIG_ESP_SDR_CARDPUTER_ADV)
+        set(version_profile "cardputer-adv")
+    else()
+        set(version_profile "cardputer")
+    endif()
 elseif(CONFIG_ESP_SDR_TDONGLE)
     set(version_profile "tdongle-s3")
 endif()

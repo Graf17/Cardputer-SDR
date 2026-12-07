@@ -1,4 +1,4 @@
-/* Cardputer ADV ST7789V2: 135x240 panel used landscape (240x135) on SPI3. */
+/* Cardputer ST7789V2: 135x240 panel used landscape (240x135) on SPI3. */
 #include "cardputer.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"

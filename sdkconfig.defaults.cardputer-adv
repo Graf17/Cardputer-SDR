@@ -29,6 +29,7 @@ CONFIG_ESP_SDR_UART_BAUD=2000000
 
 # M5Stack Cardputer ADV (ESP32-S3FN8, 8 MB flash, no PSRAM).
 CONFIG_ESP_SDR_CARDPUTER=y
+CONFIG_ESP_SDR_CARDPUTER_ADV=y
 # UART0's default pins (G43/G44) drive the audio codec and IR LED here;
 # the host link is native USB.
 # CONFIG_ESP_SDR_UART_ENABLED is not set

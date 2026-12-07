@@ -1,11 +1,14 @@
-/* Cardputer ADV keyboard: TCA8418 7x8 matrix scanner on the system I2C bus.
- * Key events are polled from its FIFO; the interrupt line only ends IQ runs. */
+/* Cardputer keyboards: TCA8418 on ADV, GPIO-scanned 74HC138 on the original. */
 #include "cardputer.h"
 #include "driver/gpio.h"
-#include "driver/i2c_master.h"
 #include "esp_attr.h"
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
+#include "driver/i2c_master.h"
 #include "soc/gpio_reg.h"
 #include "soc/soc.h"
+#else
+#include "esp_rom_sys.h"
+#endif
 #include "esp_check.h"
 
 #define PIN_SDA 8
@@ -20,9 +23,10 @@
 #define REG_KP_GPIO_2 0x1E
 #define REG_KP_GPIO_3 0x1F
 
-static i2c_master_bus_handle_t bus;
-static i2c_master_dev_handle_t dev;
-static bool fn, shift, ready, irq_ok;
+static bool fn, shift, ready;
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
+static bool irq_ok;
+#endif
 
 /* Logical layout shared with the original Cardputer: 4 rows x 14 columns.
  * Each entry: plain, shifted, Fn layer. 0 marks modifiers/unused keys. */
@@ -42,6 +46,10 @@ static const int keymap[4][14][3] = {
      {'b', 'B', 0}, {'n', 'N', 0}, {'m', 'M', 0}, {',', '<', CP_KEY_LEFT}, {'.', '>', CP_KEY_DOWN},
      {'/', '?', CP_KEY_RIGHT}, {' ', ' ', ' '}},
 };
+
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
+static i2c_master_bus_handle_t bus;
+static i2c_master_dev_handle_t dev;
 
 static esp_err_t wr(uint8_t reg, uint8_t val) {
     const uint8_t b[2] = {reg, val};
@@ -111,3 +119,87 @@ int cp_kbd_read(void) {
         if (out) return out;
     }
 }
+#else
+#define N_COLS 7
+#define N_ROWS 8
+#define N_KEYS (N_COLS * N_ROWS)
+
+static const gpio_num_t select_pins[] = {GPIO_NUM_8, GPIO_NUM_9, GPIO_NUM_11};
+static const gpio_num_t sense_pins[] = {
+    GPIO_NUM_13, GPIO_NUM_15, GPIO_NUM_3, GPIO_NUM_4, GPIO_NUM_5, GPIO_NUM_6, GPIO_NUM_7,
+};
+static uint64_t previous;
+static int events[N_KEYS];
+static unsigned event_count, event_next;
+
+void cp_kbd_init(void) {
+    uint64_t outputs = 0, inputs = 0;
+    for (unsigned i = 0; i < sizeof(select_pins) / sizeof(select_pins[0]); i++)
+        outputs |= 1ULL << select_pins[i];
+    for (unsigned i = 0; i < N_COLS; i++) inputs |= 1ULL << sense_pins[i];
+    const gpio_config_t out_cfg = {
+        .pin_bit_mask = outputs, .mode = GPIO_MODE_OUTPUT,
+    };
+    const gpio_config_t in_cfg = {
+        .pin_bit_mask = inputs, .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&out_cfg));
+    ESP_ERROR_CHECK(gpio_config(&in_cfg));
+    for (unsigned i = 0; i < sizeof(select_pins) / sizeof(select_pins[0]); i++)
+        ESP_ERROR_CHECK(gpio_set_level(select_pins[i], 0));
+    ready = true;
+}
+
+void *cp_i2c_bus(void) { return NULL; }
+
+IRAM_ATTR bool cp_kbd_pending(void) { return false; }
+bool cp_kbd_irq_ok(void) { return false; }
+
+static uint64_t scan_matrix(void) {
+    uint64_t state = 0;
+    for (unsigned row = 0; row < N_ROWS; row++) {
+        for (unsigned bit = 0; bit < 3; bit++)
+            gpio_set_level(select_pins[bit], (row >> bit) & 1);
+        esp_rom_delay_us(2);
+        for (unsigned col = 0; col < N_COLS; col++)
+            if (!gpio_get_level(sense_pins[col])) state |= 1ULL << (row * N_COLS + col);
+    }
+    return state;
+}
+
+static int logical_key(unsigned row, unsigned col) {
+    return keymap[row][col][fn ? 2 : shift ? 1 : 0];
+}
+
+int cp_kbd_read(void) {
+    if (!ready) return 0;
+    if (event_next == event_count) {
+        event_next = event_count = 0;
+        uint64_t current = scan_matrix();
+        uint64_t pressed = current & ~previous;
+        previous = current;
+        fn = shift = false;
+        for (unsigned i = 0; i < N_ROWS; i++) {
+            unsigned row = 3 - (i & 3);
+            for (unsigned j = 0; j < N_COLS; j++) {
+                if (!(current & (1ULL << (i * N_COLS + j)))) continue;
+                unsigned col = i < 4 ? j * 2 + 1 : j * 2;
+                int k = keymap[row][col][0];
+                if (k == -FN_KEY) fn = true;
+                else if (k == -SHIFT_KEY) shift = true;
+            }
+        }
+        for (unsigned i = 0; i < N_ROWS; i++) {
+            unsigned row = 3 - (i & 3);
+            for (unsigned j = 0; j < N_COLS; j++) {
+                if (!(pressed & (1ULL << (i * N_COLS + j)))) continue;
+                unsigned col = i < 4 ? j * 2 + 1 : j * 2;
+                int k = logical_key(row, col);
+                if (k == -FN_KEY || k == -SHIFT_KEY || !k) continue;
+                events[event_count++] = k;
+            }
+        }
+    }
+    return event_next < event_count ? events[event_next++] : 0;
+}
+#endif

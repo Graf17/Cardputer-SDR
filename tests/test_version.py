@@ -24,6 +24,10 @@ class FirmwareVersion(unittest.TestCase):
                       dict(build_timestamp='2026-10-06T22:12:34'), dict(revision='invalid'), dict(profile='../bad')]:
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 exporter.firmware_version(image(dict(RECORD, **patch)))
+        for profile in ('cardputer', 'cardputer-adv'):
+            with self.subTest(profile=profile):
+                self.assertEqual(exporter.firmware_version(image(dict(RECORD, profile=profile))),
+                                 dict(RECORD, profile=profile))
 
     @unittest.skipUnless(shutil.which('cc'), 'Host C compiler unavailable')
     def test_production_version_command(self):

@@ -1,4 +1,4 @@
-/* Cardputer ADV speaker: ES8311 codec (I2C 0x18) fed by I2S1, 16-bit stereo.
+/* Cardputer speaker: direct NS4168 output on the original, ES8311 codec on ADV.
  *
  * The I2S driver links its DMA descriptors in a circle, so playback loops
  * without any interrupt. Samples are written straight into those buffers and
@@ -8,7 +8,9 @@
 #include <math.h>
 #include <string.h>
 #include "cardputer.h"
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
 #include "driver/i2c_master.h"
+#endif
 #include "driver/i2s_std.h"
 #include "esp_attr.h"
 #include "esp_memory_utils.h"
@@ -34,13 +36,16 @@ typedef struct dma_desc {
 } dma_desc_t;
 
 static i2s_chan_handle_t tx;
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
 static i2c_master_dev_handle_t codec;
+#endif
 static uint32_t *bufs[NBUF];
 static uint32_t descs[NBUF]; /* low 20 bits, as the GDMA link fields hold them */
 static volatile uint32_t *dscr_reg;
 static unsigned wb, wpos;
 static bool found, running;
 
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
 static bool codec_write(void) {
     /* As M5Unified for the Cardputer ADV (MCLK = BCLK x 8 = 256 fs), plus a
      * 16-bit I2S input word to match the slots. */
@@ -52,13 +57,16 @@ static bool codec_write(void) {
         if (i2c_master_transmit(codec, regs[i], 2, 50) != ESP_OK) return false;
     return true;
 }
+#endif
 
 bool cp_audio_init(void) {
     if (tx) return true;
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
     const i2c_device_config_t dev = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = ES8311_ADDR, .scl_speed_hz = 400000,
     };
     if (!cp_i2c_bus() || i2c_master_bus_add_device(cp_i2c_bus(), &dev, &codec) != ESP_OK) return false;
+#endif
     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
     chan.dma_desc_num = NBUF;
     chan.dma_frame_num = FRAMES;
@@ -112,7 +120,9 @@ bool cp_audio_start(void) {
         if (!found) {i2s_channel_disable(tx); return false;}
         for (unsigned k = 0; k < NBUF; k++) memset(bufs[k], 0, FRAMES * 4);
     }
+#if CONFIG_ESP_SDR_CARDPUTER_ADV
     if (!codec_write()) {i2s_channel_disable(tx); return false;}
+#endif
     int p = playing();
     wb = (unsigned)(p < 0 ? 0 : p + NBUF / 2) % NBUF;
     wpos = 0;
